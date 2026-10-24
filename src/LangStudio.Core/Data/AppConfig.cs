@@ -4,7 +4,7 @@ namespace LangStudio.Core.Data;
 
 /// <summary>
 /// 設定の読み込み。探索順は 環境変数 LANGSTUDIO_CONNECTION → 実行フォルダーの appsettings.json → 既定値。
-/// 接続は Windows 認証なのでパスワードは持たない。AI の API キーは設定ファイルに書かず、環境変数から読む。
+/// 接続は Windows 認証なのでパスワードは持たない。
 /// </summary>
 public sealed class AppConfig
 {
@@ -20,17 +20,6 @@ public sealed class AppConfig
     /// <summary>Wikimedia へ名乗る User-Agent（連絡先を含める決まり）。</summary>
     public string UserAgent { get; init; } = DefaultUserAgent;
 
-    /// <summary>AI による推測解説（任意）。Provider は none / openai-compatible / anthropic。</summary>
-    public string AiProvider { get; init; } = "none";
-
-    public string AiEndpoint { get; init; } = "http://localhost:1234/v1";
-
-    public string AiModel { get; init; } = "google/gemma-4-e4b";
-
-    /// <summary>API キーを読む環境変数の名前（キーそのものは設定ファイルに書かない）。</summary>
-    public string AiApiKeyVariable { get; init; } = "ANTHROPIC_API_KEY";
-
-    public int AiMaxTokens { get; init; } = 900;
 
     public string SourceDescription { get; init; } = "既定値";
 
@@ -71,22 +60,11 @@ public sealed class AppConfig
                 return fallback;
             }
 
-            var defaults = new AppConfig();
-            var maxTokens = defaults.AiMaxTokens;
-            if (root.TryGetProperty("Ai", out var ai) && ai.TryGetProperty("MaxTokens", out var mt) && mt.TryGetInt32(out var parsed) && parsed > 0)
-            {
-                maxTokens = parsed;
-            }
 
             return new AppConfig
             {
                 ConnectionString = Read("ConnectionStrings", "LangStudio", DefaultConnectionString),
                 UserAgent = Read("Web", "UserAgent", DefaultUserAgent),
-                AiProvider = Read("Ai", "Provider", defaults.AiProvider),
-                AiEndpoint = Read("Ai", "Endpoint", defaults.AiEndpoint),
-                AiModel = Read("Ai", "Model", defaults.AiModel),
-                AiApiKeyVariable = Read("Ai", "ApiKeyVariable", defaults.AiApiKeyVariable),
-                AiMaxTokens = maxTokens,
                 SourceDescription = path,
             };
         }
@@ -100,11 +78,6 @@ public sealed class AppConfig
     {
         ConnectionString = connectionString,
         UserAgent = source.UserAgent,
-        AiProvider = source.AiProvider,
-        AiEndpoint = source.AiEndpoint,
-        AiModel = source.AiModel,
-        AiApiKeyVariable = source.AiApiKeyVariable,
-        AiMaxTokens = source.AiMaxTokens,
         SourceDescription = description,
     };
 }

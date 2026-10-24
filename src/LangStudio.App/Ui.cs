@@ -31,7 +31,6 @@ internal static class Ui
         Certainty.Rule => Color.FromArgb(31, 79, 191),
         Certainty.Inference => Color.FromArgb(154, 77, 0),
         Certainty.Web => Color.FromArgb(110, 64, 201),
-        Certainty.Ai => Color.FromArgb(179, 38, 30),
         _ => Color.Black,
     };
 

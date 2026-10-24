@@ -1,4 +1,3 @@
-using LangStudio.Core.Ai;
 using LangStudio.Core.Analysis;
 using LangStudio.Core.Explanation;
 using LangStudio.Core.Grammar;
@@ -84,54 +83,15 @@ public class ExplanationTests
     public void 文字と_HTML_に出す()
     {
         var e = Build(Lang.En, "It is going to rain.", "雨が降りそうだ。");
-        var text = ExplanationRenderer.ToText(e, "AI の推測");
+        var text = ExplanationRenderer.ToText(e);
         Assert.Contains("━━ 3. 文法の解説 ━━", text, StringComparison.Ordinal);
         Assert.Contains("［規則］検出", text, StringComparison.Ordinal);
-        Assert.Contains("AI による推測解説", text, StringComparison.Ordinal);
-        var html = ExplanationRenderer.ToHtml("テスト", [(1, e, "AI <推測>")], Core.Services.DictionaryUpdater.Sources);
+        Assert.DoesNotContain("AI", text, StringComparison.Ordinal);
+        var html = ExplanationRenderer.ToHtml("テスト <1>", [(1, e)], Core.Services.DictionaryUpdater.Sources);
         Assert.Contains("target=\"_blank\" rel=\"noopener\"", html, StringComparison.Ordinal);
-        Assert.Contains("AI &lt;推測&gt;", html, StringComparison.Ordinal);
+        Assert.Contains("テスト &lt;1&gt;", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("AI", html, StringComparison.Ordinal);
         Assert.Contains("CC BY-SA 4.0", html, StringComparison.Ordinal);
         Assert.Contains("prefers-color-scheme: dark", html, StringComparison.Ordinal);
-    }
-
-    [Theory]
-    [InlineData("{\"choices\":[{\"message\":{\"content\":\"訳出の過程: …\"},\"finish_reason\":\"stop\"}]}", "訳出の過程: …")]
-    [InlineData("{\"choices\":[{\"message\":{\"content\":\"途中\"},\"finish_reason\":\"length\"}]}", "途中\n（出力上限で打ち切られました）")]
-    [InlineData("{\"choices\":[{\"message\":{\"content\":\"\",\"reasoning_content\":\"考え中…\"},\"finish_reason\":\"length\"}]}", "（モデルが考えている途中で出力上限に達し、本文が出ませんでした。appsettings.json の Ai:MaxTokens を増やしてください。）")]
-    public async Task ローカル_LLM_の応答を読む(string json, string expected)
-    {
-        var handler = new StubHandler(json);
-        var config = new Core.Data.AppConfig { AiProvider = "openai-compatible", AiEndpoint = "http://localhost:1234/v1", AiModel = "test-model" };
-        var explainer = new AiExplainer(config, handler);
-        var text = await explainer.ExplainAsync(Build(Lang.En, "It is going to rain.", "雨が降りそうだ。"), CancellationToken.None);
-        Assert.Equal(expected, text);
-        Assert.Equal("http://localhost:1234/v1/chat/completions", handler.LastUrl);
-        Assert.Contains("\"model\":\"test-model\"", handler.LastBody, StringComparison.Ordinal);
-        Assert.Contains("推測", handler.LastBody, StringComparison.Ordinal);
-    }
-
-    private sealed class StubHandler(string json) : HttpMessageHandler
-    {
-        public string LastUrl { get; private set; } = "";
-        public string LastBody { get; private set; } = "";
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            LastUrl = request.RequestUri!.ToString();
-            LastBody = System.Text.RegularExpressions.Regex.Unescape(await request.Content!.ReadAsStringAsync(cancellationToken));
-            return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
-        }
-    }
-
-    [Fact]
-    public void AI_への指示に根拠と推測の区別を入れる()
-    {
-        var e = Build(Lang.Ru, "Мне холодно.", "私は寒い。");
-        var (system, user) = AiExplainer.BuildPrompt(e);
-        Assert.Contains("推測", system, StringComparison.Ordinal);
-        Assert.Contains("作らない", system, StringComparison.Ordinal);
-        Assert.Contains("Мне холодно.", user, StringComparison.Ordinal);
-        Assert.Contains("無人称文", user, StringComparison.Ordinal);
     }
 }

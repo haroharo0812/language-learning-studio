@@ -19,9 +19,7 @@ internal sealed class StudyView : UserControl
     private readonly Label _fileInfo = Ui.Label("ファイルを開くか、ここにドラッグしてください。", null, Ui.Muted);
     private readonly Label _status = Ui.Label("", null, Ui.Muted);
     private readonly ComboBox _recent = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280, Font = Ui.Body, Margin = new Padding(0, 2, 8, 6) };
-    private readonly Button _aiButton;
     private readonly Dictionary<int, PairExplanation> _explanations = [];
-    private readonly Dictionary<int, string> _ai = [];
     private List<StudyPair> _current = [];
     private string _currentFile = "";
     private CancellationTokenSource? _cancel;
@@ -41,7 +39,6 @@ internal sealed class StudyView : UserControl
         _pairs.Columns.Add(Ui.Column("文法", 60));
         _pairs.SelectionChanged += (_, _) => ShowSelected();
 
-        _aiButton = Ui.Button("AI で推測解説", async (_, _) => await ExplainWithAiAsync());
         var open = Ui.Button("ファイルを開く…", (_, _) => OpenDialog(), primary: true);
         var fetch = Ui.Button("足りない語を Web から取得", async (_, _) => await FetchMissingAsync());
         var all = Ui.Button("すべて解説し直す", (_, _) => ExplainAll());
@@ -55,8 +52,8 @@ internal sealed class StudyView : UserControl
             }
         };
 
-        _locked.AddRange([open, fetch, all, _aiButton, export, _recent, _pairs]);
-        var toolbar = Ui.Row(open, Ui.Label("最近のファイル:"), _recent, fetch, all, _aiButton, export, stop);
+        _locked.AddRange([open, fetch, all, export, _recent, _pairs]);
+        var toolbar = Ui.Row(open, Ui.Label("最近のファイル:"), _recent, fetch, all, export, stop);
         var info = Ui.Row(_fileInfo, _status);
 
         var split = new SplitContainer { Dock = DockStyle.Fill, BorderStyle = BorderStyle.None };
@@ -147,7 +144,6 @@ internal sealed class StudyView : UserControl
             _current = pairs;
             _currentFile = Path.GetFullPath(path);
             _explanations.Clear();
-            _ai.Clear();
             var counts = string.Join("・", pairs.GroupBy(p => p.Lang).Select(g => $"{g.Key.NameJa()} {g.Count()}"));
             _fileInfo.Text = $"{Path.GetFileName(path)}　{read.FormatJa}・{read.EncodingName}　{pairs.Count} 組（{counts}）";
             _status.Text = read.Warnings.Count == 0 ? "" : $"注意 {read.Warnings.Count} 件: " + string.Join(" ／ ", read.Warnings.Take(3));
@@ -170,7 +166,7 @@ internal sealed class StudyView : UserControl
         {
             var explanation = explainer.Build(pair.Lang, pair.SourceText, pair.JapaneseText);
             _explanations[pair.Id] = explanation;
-            _services.Study.SaveExplanation(pair.Id, ExplanationRenderer.ToText(explanation, _ai.GetValueOrDefault(pair.Id)));
+            _services.Study.SaveExplanation(pair.Id, ExplanationRenderer.ToText(explanation));
             var row = _pairs.Rows.Add(pair.Seq, pair.Lang.NameJa(), pair.SourceText, pair.JapaneseText, explanation.GrammarHits.Count);
             _pairs.Rows[row].Tag = pair;
         }
@@ -198,8 +194,7 @@ internal sealed class StudyView : UserControl
             return;
         }
 
-        _viewer.ShowExplanation(explanation, _ai.GetValueOrDefault(pair.Id));
-        _aiButton.Enabled = _services.Ai.Enabled;
+        _viewer.ShowExplanation(explanation);
     }
 
     private async Task FetchMissingAsync()
@@ -234,31 +229,6 @@ internal sealed class StudyView : UserControl
         });
     }
 
-    private async Task ExplainWithAiAsync()
-    {
-        var pair = SelectedPair;
-        if (pair is null || !_explanations.TryGetValue(pair.Id, out var explanation))
-        {
-            return;
-        }
-
-        if (!_services.Ai.Enabled)
-        {
-            MessageBox.Show(this, "AI による推測解説は無効です。appsettings.json の Ai:Provider を openai-compatible（LM Studio など）か anthropic にしてください。", "外国語学習スタジオ");
-            return;
-        }
-
-        _cancel = new CancellationTokenSource();
-        _status.Text = _services.Ai.Describe() + " に問い合わせています（ローカル LLM は 1〜数分かかることがあります）…";
-        await Ui.Busy(this, _locked, async () =>
-        {
-            var text = await _services.Ai.ExplainAsync(explanation, _cancel.Token);
-            _ai[pair.Id] = text;
-            _services.Study.SaveExplanation(pair.Id, ExplanationRenderer.ToText(explanation, text));
-            _status.Text = "AI の推測解説を追加しました。";
-            ShowSelected();
-        });
-    }
 
     private void ExportHtml()
     {
@@ -280,7 +250,7 @@ internal sealed class StudyView : UserControl
 
         var html = ExplanationRenderer.ToHtml(
             Path.GetFileName(_currentFile) + " の解説",
-            _current.Where(p => _explanations.ContainsKey(p.Id)).Select(p => (p.Seq, _explanations[p.Id], _ai.GetValueOrDefault(p.Id))),
+            _current.Where(p => _explanations.ContainsKey(p.Id)).Select(p => (p.Seq, _explanations[p.Id])),
             _services.Dictionary.GetSources());
         File.WriteAllText(dialog.FileName, html, new UTF8Encoding(false));
         _status.Text = "書き出しました: " + dialog.FileName;

@@ -33,7 +33,7 @@ internal sealed class ExplanationViewer : RichTextBox
         ReadOnly = true;
     }
 
-    public void ShowExplanation(PairExplanation explanation, string? ai)
+    public void ShowExplanation(PairExplanation explanation)
     {
         ReadOnly = false;
         SuspendLayout();
@@ -41,7 +41,7 @@ internal sealed class ExplanationViewer : RichTextBox
         Append(explanation.Source + Environment.NewLine, Ui.Source, Color.Black);
         Append(explanation.Japanese + Environment.NewLine + Environment.NewLine, Ui.Body, Ui.Muted);
         Append("ラベル: ", Ui.Body, Ui.Muted);
-        foreach (var certainty in new[] { Certainty.Dictionary, Certainty.Rule, Certainty.Inference, Certainty.Web, Certainty.Ai })
+        foreach (var certainty in new[] { Certainty.Dictionary, Certainty.Rule, Certainty.Inference, Certainty.Web })
         {
             Append("［" + certainty.Label() + "］", Ui.BodyBold, Ui.CertaintyColor(certainty));
         }
@@ -72,12 +72,6 @@ internal sealed class ExplanationViewer : RichTextBox
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(ai))
-        {
-            Append(Environment.NewLine + "6. AI による推測解説" + Environment.NewLine, Ui.Heading, Ui.CertaintyColor(Certainty.Ai));
-            Append("生成 AI の出力です。誤りを含みうるので、上の辞書・規則の情報と照らして読んでください。" + Environment.NewLine, Ui.Body, Ui.Muted);
-            Append(ai.Trim() + Environment.NewLine, Ui.Body, Color.FromArgb(31, 35, 40));
-        }
 
         SelectionStart = 0;
         ScrollToCaret();

@@ -15,7 +15,6 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.0" />
-    <PackageReference Include="Anthropic" Version="12.55.0" />
     <!-- SqlClient 7.1.0 が引き込む 9.0.18 には既知の脆弱性（GHSA-846f-f764-76mx）があるため、修正版を直接指定する -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
   </ItemGroup>

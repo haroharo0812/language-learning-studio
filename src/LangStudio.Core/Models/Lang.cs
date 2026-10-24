@@ -75,9 +75,6 @@ public enum Certainty
 
     /// <summary>Web の原文（ウィキペディア・ウィクショナリー）の抜粋。</summary>
     Web,
-
-    /// <summary>生成 AI が書いた推測（任意機能）。</summary>
-    Ai,
 }
 
 public static class CertaintyInfo
@@ -88,7 +85,6 @@ public static class CertaintyInfo
         Certainty.Rule => "規則",
         Certainty.Inference => "推測",
         Certainty.Web => "Web 原文",
-        Certainty.Ai => "AI 推測",
         _ => "?",
     };
 }

@@ -15,7 +15,7 @@ namespace LangStudio.App;
 ///   --cedict                                     CC-CEDICT を取り込む／更新する
 ///   --grammar-refs                               文法辞書の Web 参照（原文の抜粋）を取得・更新する
 ///   --check 言語|all                             Web の最新版と照合し、変わった語だけ取り直す
-///   --explain ファイル [--out 出力.html] [--fetch-missing] [--ai]   対訳ファイルを解説する
+///   --explain ファイル [--out 出力.html] [--fetch-missing]   対訳ファイルを解説する
 ///   --analyze 言語 "文" ["和訳"]                  1 文の解析結果（語の解釈・文法・訳文との対応）を表示する
 ///   --shots フォルダー                            画面を順に開いて撮影する（説明書用）
 /// 終了コード: 0=成功 / 1=失敗 / 2=引数の誤り
@@ -167,21 +167,14 @@ internal static class Program
         }
 
         var explainer = services.CreateExplainer();
-        var useAi = args.Contains("--ai") && services.Ai.Enabled;
-        var items = new List<(int, PairExplanation, string?)>();
+        var items = new List<(int, PairExplanation)>();
         foreach (var pair in pairs)
         {
             var explanation = explainer.Build(pair.Lang, pair.SourceText, pair.JapaneseText);
-            string? ai = null;
-            if (useAi)
-            {
-                Console.WriteLine($"AI に問い合わせています（{pair.Seq}/{pairs.Count}）…");
-                ai = services.Ai.ExplainAsync(explanation, CancellationToken.None).GetAwaiter().GetResult();
-            }
 
-            var text = ExplanationRenderer.ToText(explanation, ai);
+            var text = ExplanationRenderer.ToText(explanation);
             services.Study.SaveExplanation(pair.Id, text);
-            items.Add((pair.Seq, explanation, ai));
+            items.Add((pair.Seq, explanation));
             Console.WriteLine($"[{pair.Seq}] {pair.SourceText} → 文法 {explanation.GrammarHits.Count} 件・辞書に無い語 {explanation.MissingWords.Count} 語");
         }
 

@@ -1,4 +1,3 @@
-using LangStudio.Core.Ai;
 using LangStudio.Core.Analysis;
 using LangStudio.Core.Data;
 using LangStudio.Core.Explanation;
@@ -32,7 +31,6 @@ public sealed class AppServices : IDisposable
         Client = client;
         Updater = new DictionaryUpdater(client, Dictionary, Grammar, Log);
         Lexicon = new DbLexiconSource(Dictionary);
-        Ai = new AiExplainer(config);
     }
 
     public AppConfig Config { get; }
@@ -44,7 +42,6 @@ public sealed class AppServices : IDisposable
     public IWikiClient Client { get; }
     public DictionaryUpdater Updater { get; }
     public DbLexiconSource Lexicon { get; }
-    public AiExplainer Ai { get; }
 
     /// <summary>データベース・表を作り（無ければ）、取得元と同梱の文法辞書を入れる。</summary>
     public string EnsureReady()

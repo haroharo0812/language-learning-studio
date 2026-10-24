@@ -4,7 +4,7 @@ using LangStudio.Core.Models;
 
 namespace LangStudio.Core.Explanation;
 
-/// <summary>解説の 1 行。必ず「どこから来た情報か（辞書・規則・推測・Web 原文・AI）」を持つ。</summary>
+/// <summary>解説の 1 行。必ず「どこから来た情報か（辞書・規則・推測・Web 原文）」を持つ。</summary>
 public sealed record ExplanationLine(string Label, string Text, Certainty Certainty, string? Url = null);
 
 /// <summary>解説の 1 ブロック（1 語・1 文法項目など）。</summary>

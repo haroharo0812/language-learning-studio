@@ -699,7 +699,7 @@ public sealed class DictionaryRepository
     private static List<T> QueryWithKeys<T>(SqlConnection connection, string sql, DataTable keys, Lang lang, Func<SqlDataReader, T> map)
     {
         SqlDatabase.Execute(connection, null, "IF OBJECT_ID('tempdb..#keys') IS NOT NULL DROP TABLE #keys; CREATE TABLE #keys (k NVARCHAR(200) COLLATE Latin1_General_100_BIN2 PRIMARY KEY)");
-        // 既定の 30 秒だと、メモリが逼迫して SQL Server が遅いときに打ち切られる（ローカル LLM と同時に動かしたときに実際に起きた）
+        // 既定の 30 秒だと、メモリが逼迫して SQL Server が遅いときに打ち切られる（メモリが少ない PC で実際に起きた）
         using (var bulk = new SqlBulkCopy(connection) { DestinationTableName = "#keys", BulkCopyTimeout = 300 })
         {
             bulk.WriteToServer(keys);
