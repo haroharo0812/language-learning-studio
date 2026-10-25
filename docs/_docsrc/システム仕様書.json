@@ -1,0 +1,2394 @@
+{
+ "system": "外国語学習スタジオ (language-learning-studio)",
+ "doc": "システム仕様書",
+ "subtitle": "C# .NET 10 WinForms + SQL Server Express。Web の辞書を取り込み・版管理し、規則で対訳の文法と訳出過程を解説する(生成 AI 不使用)",
+ "out": "../システム仕様書.pdf",
+ "cover": [
+  [
+   "版数",
+   "第 1.0 版"
+  ],
+  [
+   "発行日",
+   "2026-10-25"
+  ],
+  [
+   "対象",
+   "外国語学習スタジオ LangStudio.App.exe (2026-10-24 版、コミット ded882d)"
+  ],
+  [
+   "動作環境",
+   "Windows 11 / .NET 10 / SQL Server Express (localhost\\SQLEXPRESS)"
+  ]
+ ],
+ "history": [
+  [
+   "第 1.0 版",
+   "2026-10-25",
+   "初版"
+  ]
+ ],
+ "chapters": [
+  {
+   "title": "システム概要",
+   "sections": [
+    {
+     "title": "目的と対象",
+     "blocks": [
+      {
+       "items": [
+        [
+         "目的",
+         "英語・中国語・ロシア語について、Web 参照で文法・語彙を辞書として SQL Server に保存・更新し、その辞書で対訳テキストを読み込み、文法と表現の成り立ちの背景を推測も含めて解説する"
+        ],
+        [
+         "対象業務",
+         "外国語の学習(個人学習)"
+        ],
+        [
+         "利用者",
+         "学習者。アプリの利用者認証・権限の区別は無い"
+        ],
+        [
+         "範囲",
+         "Web からの辞書の取得・更新・版管理、語彙辞書と文法辞書の閲覧・手動編集、対訳ファイルの解説と HTML 出力、変更履歴、CLI"
+        ],
+        [
+         "対象外",
+         "生成 AI による解説(2026-10-24 の指示で削除済み)、機械翻訳、英中露以外の言語、複数利用者での共有、自動の定期実行(CLI をタスク スケジューラー等から呼ぶことは可能)"
+        ],
+        [
+         "前提",
+         "SQL Server Express が Windows 認証で使えること。Web 取得にはインターネット接続が要る。取り込んだ内容は各取得元のライセンス(CC BY-SA 4.0 など)に従う"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "システム構成",
+   "sections": [
+    {
+     "title": "構成図",
+     "blocks": [
+      {
+       "diagram": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 760 360\" font-family=\"Yu Gothic UI, Meiryo, sans-serif\" font-size=\"12\">\n<rect x=\"10\" y=\"10\" width=\"740\" height=\"340\" fill=\"#f7f9fb\" stroke=\"#9aa5b1\"/>\n<text x=\"20\" y=\"30\" font-weight=\"bold\" fill=\"#334e68\">利用者の PC (Windows 11)</text>\n<rect x=\"30\" y=\"45\" width=\"340\" height=\"190\" rx=\"6\" fill=\"#e6edf7\" stroke=\"#486581\"/>\n<text x=\"45\" y=\"65\" font-weight=\"bold\">LangStudio.App.exe (WinForms .NET 10)</text>\n<text x=\"45\" y=\"84\">画面 6 タブ・CLI</text>\n<text x=\"45\" y=\"102\">LangStudio.Core</text>\n<text x=\"55\" y=\"120\">・Web 取得 (WikiClient: MediaWiki API・ファイル)</text>\n<text x=\"55\" y=\"138\">・ウィキテキストの読み取り・CC-CEDICT・頻度表</text>\n<text x=\"55\" y=\"156\">・辞書の保存と更新 (DictionaryUpdater)</text>\n<text x=\"55\" y=\"174\">・解析 (分かち書き・形態・訳文との対応)</text>\n<text x=\"55\" y=\"192\">・文法の検出 (PatternMatcher)・解説の組み立て</text>\n<text x=\"55\" y=\"210\">・対訳ファイルの読み取り・HTML 出力</text>\n<rect x=\"430\" y=\"45\" width=\"290\" height=\"80\" rx=\"6\" fill=\"#e3f2ea\" stroke=\"#2f7d5b\"/>\n<text x=\"445\" y=\"68\" font-weight=\"bold\">SQL Server Express</text>\n<text x=\"445\" y=\"88\">localhost\\SQLEXPRESS / LangStudioDb</text>\n<text x=\"445\" y=\"106\">13 表 (辞書・文法・履歴・対訳)</text>\n<rect x=\"430\" y=\"145\" width=\"290\" height=\"90\" rx=\"6\" fill=\"#fdf3e1\" stroke=\"#b7791f\"/>\n<text x=\"445\" y=\"168\" font-weight=\"bold\">ローカルのファイル</text>\n<text x=\"445\" y=\"188\">対訳ファイル (txt/tsv/csv/md) の読み込み</text>\n<text x=\"445\" y=\"206\">解説 HTML の書き出し</text>\n<text x=\"445\" y=\"224\">appsettings.json</text>\n<rect x=\"30\" y=\"260\" width=\"690\" height=\"75\" rx=\"6\" fill=\"#fff\" stroke=\"#7b8794\" stroke-dasharray=\"4 3\"/>\n<text x=\"45\" y=\"282\" font-weight=\"bold\">インターネット (HTTPS)</text>\n<text x=\"45\" y=\"302\">en.wiktionary.org・ja.wiktionary.org・en.wikipedia.org の /w/api.php (POST)</text>\n<text x=\"45\" y=\"320\">www.mdbg.net (CC-CEDICT zip)・raw.githubusercontent.com (FrequencyWords)</text>\n<line x1=\"370\" y1=\"85\" x2=\"430\" y2=\"85\" stroke=\"#486581\" stroke-width=\"2\"/>\n<line x1=\"370\" y1=\"190\" x2=\"430\" y2=\"190\" stroke=\"#486581\" stroke-width=\"2\"/>\n<line x1=\"200\" y1=\"235\" x2=\"200\" y2=\"260\" stroke=\"#486581\" stroke-width=\"2\" stroke-dasharray=\"5 3\"/>\n</svg>",
+       "cap": "システム構成",
+       "desc": "単一の Windows アプリが SQL Server の LangStudioDb を使い、取得の操作のときだけウィキメディアの API と配布元に HTTPS で接続する。"
+      }
+     ]
+    },
+    {
+     "title": "技術スタック",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容",
+         "版"
+        ],
+        "rows": [
+         [
+          "言語・FW",
+          "C# (LangVersion latest)・.NET WinForms (net10.0-windows)",
+          ".NET 10"
+         ],
+         [
+          "DB",
+          "SQL Server Express / Microsoft.Data.SqlClient",
+          "2022 (16.0.1210.3) / 7.1.0"
+         ],
+         [
+          "暗号",
+          "System.Security.Cryptography.Pkcs (脆弱性回避のため直接指定)",
+          "10.0.13"
+         ],
+         [
+          "静的解析",
+          "EnableNETAnalyzers・AnalysisModeSecurity=All・NuGetAudit(all)",
+          "－"
+         ],
+         [
+          "テスト",
+          "xUnit・xunit.runner.visualstudio・Microsoft.NET.Test.Sdk",
+          "2.9.3・3.1.4・17.14.1"
+         ]
+        ],
+        "widths": [
+         "30mm",
+         "110mm",
+         "40mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "ソリューション構成",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "プロジェクト",
+         "種類",
+         "役割"
+        ],
+        "rows": [
+         [
+          "src/LangStudio.App",
+          "WinExe",
+          "画面と CLI。samples をリンクで出力フォルダーへコピー"
+         ],
+         [
+          "src/LangStudio.Core",
+          "クラスライブラリ",
+          "取得・読み取り・辞書・解析・文法検出・解説。Schema.sql を埋め込みリソースに持つ"
+         ],
+         [
+          "tests/LangStudio.Tests",
+          "xUnit",
+          "単体テストと通しのテスト"
+         ]
+        ],
+        "widths": [
+         "42mm",
+         "30mm",
+         "108mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "機能仕様",
+   "sections": [
+    {
+     "title": "機能一覧",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ID",
+         "機能",
+         "画面/引数"
+        ],
+        "rows": [
+         [
+          "F01",
+          "起動時の準備(DB・表作成、取得元登録、文法辞書の同期)",
+          "起動時・全コマンド"
+         ],
+         [
+          "F02",
+          "対訳ファイルの読み込みと登録",
+          "①・--explain"
+         ],
+         [
+          "F03",
+          "1 組の解説の組み立て",
+          "①・--explain・--analyze"
+         ],
+         [
+          "F04",
+          "足りない語の取得",
+          "①・--explain --fetch-missing"
+         ],
+         [
+          "F05",
+          "解説の HTML 出力",
+          "①・--explain --out"
+         ],
+         [
+          "F06",
+          "語の取得(変化形→見出し語をたどる)",
+          "②・③・--fetch"
+         ],
+         [
+          "F07",
+          "頻度表の取得・上位語の取得",
+          "②・--top"
+         ],
+         [
+          "F08",
+          "CC-CEDICT の取り込み・更新",
+          "②・--cedict"
+         ],
+         [
+          "F09",
+          "文法の根拠ページの取得・更新",
+          "②・--grammar-refs"
+         ],
+         [
+          "F10",
+          "Web の最新版との照合",
+          "②・--check"
+         ],
+         [
+          "F11",
+          "語彙の検索・表示・手動編集",
+          "③"
+         ],
+         [
+          "F12",
+          "文法項目の閲覧・編集・追加・削除・パターン試行",
+          "④"
+         ],
+         [
+          "F13",
+          "変更履歴・取得の記録の表示",
+          "⑤"
+         ],
+         [
+          "F14",
+          "設定・取得元の表示、接続確認",
+          "⑥・--selftest"
+         ],
+         [
+          "F15",
+          "画面の自動撮影",
+          "--shots"
+         ]
+        ],
+        "widths": [
+         "14mm",
+         "110mm",
+         "56mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "機能ごとの処理概要",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ID",
+         "処理",
+         "出力・例外"
+        ],
+        "rows": [
+         [
+          "F01",
+          "Schema.sql を GO で区切り master から順に実行(DB 名は接続文字列の名前に置換、英数字等のみ許可)。取得元 6 件を UPSERT。同梱文法 71 項目を、無ければ追加・カタログの版が新しく利用者未編集なら更新し、根拠参照の行を無ければ追加",
+          "「文法辞書: 追加 N・更新 N(全 N 項目)」。接続失敗はメッセージを出し終了コード 1"
+         ],
+         [
+          "F02",
+          "PairFileReader が文字コード・形式・言語を判定して組を作る。同じパス・同じ SHA-256 のファイルが登録済みならそれを使い、無ければ t_study_file・t_study_pair に登録",
+          "形式・文字コード・組数・注意"
+         ],
+         [
+          "F03",
+          "SentenceAnalyzer(分かち書き・辞書・基本語・語尾規則で解釈、前後の語で絞り込み)→ 文法検出(PatternMatcher)→ 訳文との対応(TranslationAligner)→ 5 節の解説。解説テキストを t_study_pair.explanation に保存",
+          "PairExplanation"
+         ],
+         [
+          "F06",
+          "ページ名の候補(小文字形・元の形)で英語版・日本語版ウィクショナリーを 50 件ずつ取得。変化形のテンプレートから見出し語を最大 3 巡たどる。簡体字は繁体字の転送先で取り直す。t_page・t_lexeme・t_sense・t_form を保存し、変わった値を t_change に記録",
+          "UpdateResult(追加・更新・変化なし・失敗・メッセージ)"
+         ],
+         [
+          "F07",
+          "FrequencyWords の 50k 表をダウンロードし、対象言語の文字でない語を捨てて順位を振り直し上位 20,000 語を t_frequency に保存。上位語の取得は未取得の語を順に F06",
+          "同上"
+         ],
+         [
+          "F08",
+          "CC-CEDICT の zip(最大 20 分待ち)を展開し cedict_ts.u8 を読む。同じ簡体字の行は 1 語にまとめ、語義ごとに読み。版を t_setting(cedict.version)に保存し、2 回目以降は変わった語だけ更新・履歴",
+          "同上"
+         ],
+         [
+          "F09",
+          "t_grammar_ref の各ページを TextExtracts の平文で取り、指定の節を抜き出して保存。抜粋が変われば t_change",
+          "同上"
+         ],
+         [
+          "F10",
+          "保存済みページの最新版番号だけを問い合わせ(prop=info)、revid が変わったページだけ取り直す",
+          "同上"
+         ],
+         [
+          "F11",
+          "検索は最大 500 件。手動編集は is_user_edited=1 にし、t_change に「手動編集」で記録(Web 更新で上書きしない)",
+          "－"
+         ],
+         [
+          "F12",
+          "保存時にパターンを検査。新規コードは USER-yyMMddHHmmss。削除は追加した項目のみ",
+          "検査エラー・確認メッセージ"
+         ]
+        ],
+        "widths": [
+         "12mm",
+         "120mm",
+         "48mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "画面仕様",
+   "sections": [
+    {
+     "title": "画面一覧",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "画面 ID",
+         "画面",
+         "クラス (ファイル)"
+        ],
+        "rows": [
+         [
+          "S00",
+          "メイン画面",
+          "MainForm (MainForm.cs)"
+         ],
+         [
+          "S01",
+          "① 対訳ファイルの解説",
+          "StudyView (Views/StudyView.cs)・ExplanationViewer"
+         ],
+         [
+          "S02",
+          "② 辞書の取得・更新",
+          "FetchView (Views/FetchView.cs)"
+         ],
+         [
+          "S03",
+          "③ 語彙辞書",
+          "VocabularyView (Views/VocabularyView.cs)"
+         ],
+         [
+          "S04",
+          "④ 文法辞書",
+          "GrammarView (Views/GrammarView.cs)"
+         ],
+         [
+          "S05",
+          "⑤ 履歴",
+          "HistoryView (Views/HistoryView.cs)"
+         ],
+         [
+          "S06",
+          "⑥ 設定・出典",
+          "SettingsView (Views/SettingsView.cs)"
+         ],
+         [
+          "D01",
+          "対訳ファイルを開く",
+          "OpenFileDialog (StudyView.OpenDialog)"
+         ],
+         [
+          "D02",
+          "解説を HTML に書き出す",
+          "SaveFileDialog (StudyView.ExportHtml)"
+         ],
+         [
+          "D03",
+          "各種メッセージ",
+          "MessageBox (接続エラー・読み込み失敗・必須・パターン誤り・削除確認・取り直し結果・例外)"
+         ]
+        ],
+        "widths": [
+         "18mm",
+         "50mm",
+         "112mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "入力の検証規則",
+     "blocks": [
+      {
+       "items": [
+        [
+         "② 取り込む語",
+         "空白・改行・タブ・全角空白・, ・、で区切る。0 語なら取得しない"
+        ],
+        [
+         "② 語数",
+         "10〜5000(NumericUpDown)"
+        ],
+        [
+         "④ 保存",
+         "コードと名前は必須。パターンは PatternMatcher.Validate で検査し、誤りがあれば保存しない"
+        ],
+        [
+         "④ 削除",
+         "同梱項目は不可。追加項目は確認(はい/いいえ)"
+        ],
+        [
+         "処理中",
+         "Ui.Busy で対象のボタン・一覧を無効化し、中止は CancellationToken で伝える"
+        ],
+        [
+         "URL を開く",
+         "https:// で始まるものだけ"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "データ仕様",
+   "sections": [
+    {
+     "title": "テーブル一覧",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "テーブル",
+         "内容",
+         "キー・制約"
+        ],
+        "rows": [
+         [
+          "t_source",
+          "取得元とライセンス",
+          "PK source_code"
+         ],
+         [
+          "t_lexeme",
+          "語彙(1 言語 1 見出し語 1 行)",
+          "PK lexeme_id / UQ(lang, lemma_key)"
+         ],
+         [
+          "t_sense",
+          "語義",
+          "PK sense_id / FK lexeme_id→t_lexeme (ON DELETE CASCADE) / IX(lexeme_id, source_code)"
+         ],
+         [
+          "t_form",
+          "変化形→見出し語",
+          "PK form_id / UQ(lang, form_key, lemma_key, tags)"
+         ],
+         [
+          "t_page",
+          "取り込んだ Web ページ",
+          "PK(site, title)"
+         ],
+         [
+          "t_frequency",
+          "頻度表",
+          "PK(lang, word_key)"
+         ],
+         [
+          "t_grammar",
+          "文法辞書",
+          "PK grammar_id / UQ code"
+         ],
+         [
+          "t_grammar_ref",
+          "文法項目の Web 参照",
+          "PK ref_id / UQ(grammar_code, site, title, section)"
+         ],
+         [
+          "t_fetch_log",
+          "取得の記録",
+          "PK log_id"
+         ],
+         [
+          "t_change",
+          "変更の履歴",
+          "PK change_id"
+         ],
+         [
+          "t_study_file",
+          "読み込んだ対訳ファイル",
+          "PK file_id"
+         ],
+         [
+          "t_study_pair",
+          "対訳の組と解説",
+          "PK pair_id / FK file_id→t_study_file (ON DELETE CASCADE)"
+         ],
+         [
+          "t_setting",
+          "設定(cedict.version など)",
+          "PK setting_key"
+         ]
+        ],
+        "widths": [
+         "32mm",
+         "60mm",
+         "88mm"
+        ]
+       }
+      },
+      {
+       "p": "辞書のキー列(lemma_key・form_key・word_key・title・traditional)はサーバー既定の Japanese_CI_AS ではかな・全半角・大文字小文字を同一視するため、Latin1_General_100_BIN2 の照合で完全一致にする。lang は en / zh / ru。"
+      }
+     ]
+    },
+    {
+     "title": "t_source・t_lexeme",
+     "blocks": [
+      {
+       "h3": "t_source"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "source_code",
+          "VARCHAR(30)",
+          "NO",
+          "PK",
+          "enwiktionary・jawiktionary・cedict・freqwords・enwikipedia・builtin"
+         ],
+         [
+          "name_ja",
+          "NVARCHAR(100)",
+          "NO",
+          "",
+          "名前"
+         ],
+         [
+          "base_url",
+          "NVARCHAR(400)",
+          "NO",
+          "",
+          "URL"
+         ],
+         [
+          "license",
+          "NVARCHAR(100)",
+          "NO",
+          "",
+          "ライセンス"
+         ],
+         [
+          "license_url",
+          "NVARCHAR(400)",
+          "NO",
+          "",
+          "ライセンスの URL"
+         ],
+         [
+          "usage_ja",
+          "NVARCHAR(400)",
+          "NO",
+          "",
+          "使い道"
+         ]
+        ],
+        "widths": [
+         "32mm",
+         "36mm",
+         "12mm",
+         "18mm",
+         "82mm"
+        ]
+       }
+      },
+      {
+       "h3": "t_lexeme"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "lexeme_id",
+          "INT IDENTITY",
+          "NO",
+          "PK",
+          "連番"
+         ],
+         [
+          "lang",
+          "CHAR(2)",
+          "NO",
+          "UQ",
+          "言語"
+         ],
+         [
+          "lemma",
+          "NVARCHAR(200)",
+          "NO",
+          "",
+          "見出し語"
+         ],
+         [
+          "lemma_key",
+          "NVARCHAR(200) BIN2",
+          "NO",
+          "UQ",
+          "検索キー"
+         ],
+         [
+          "pos_ja",
+          "NVARCHAR(100)",
+          "NO",
+          "",
+          "品詞(既定 '')"
+         ],
+         [
+          "reading",
+          "NVARCHAR(300)",
+          "YES",
+          "",
+          "読み(ピンイン・IPA・強勢付き)"
+         ],
+         [
+          "traditional",
+          "NVARCHAR(200) BIN2",
+          "YES",
+          "",
+          "繁体字"
+         ],
+         [
+          "gloss_ja",
+          "NVARCHAR(1000)",
+          "YES",
+          "",
+          "和訳"
+         ],
+         [
+          "gloss_en",
+          "NVARCHAR(2000)",
+          "YES",
+          "",
+          "英語の語義"
+         ],
+         [
+          "etymology_ja",
+          "NVARCHAR(MAX)",
+          "YES",
+          "",
+          "語源(日本語版)"
+         ],
+         [
+          "etymology_en",
+          "NVARCHAR(MAX)",
+          "YES",
+          "",
+          "語源(英語版の原文)"
+         ],
+         [
+          "etymology_chain",
+          "NVARCHAR(2000)",
+          "YES",
+          "",
+          "語の来歴(語源テンプレートの連鎖)"
+         ],
+         [
+          "glyph_origin",
+          "NVARCHAR(1000)",
+          "YES",
+          "",
+          "字源"
+         ],
+         [
+          "origin_notes",
+          "NVARCHAR(MAX)",
+          "YES",
+          "",
+          "成り立ちの種類(改行区切り)"
+         ],
+         [
+          "user_note",
+          "NVARCHAR(MAX)",
+          "YES",
+          "",
+          "メモ(手動)"
+         ],
+         [
+          "aspect",
+          "VARCHAR(10)",
+          "YES",
+          "",
+          "体(pf・impf)"
+         ],
+         [
+          "aspect_partner",
+          "NVARCHAR(300)",
+          "YES",
+          "",
+          "対になる動詞"
+         ],
+         [
+          "gender",
+          "VARCHAR(10)",
+          "YES",
+          "",
+          "性"
+         ],
+         [
+          "sources",
+          "VARCHAR(200)",
+          "NO",
+          "",
+          "出典(既定 '')"
+         ],
+         [
+          "is_user_edited",
+          "BIT",
+          "NO",
+          "",
+          "手動編集あり(既定 0)"
+         ],
+         [
+          "created_at",
+          "DATETIME2(0)",
+          "NO",
+          "",
+          "作成(既定 SYSDATETIME())"
+         ],
+         [
+          "updated_at",
+          "DATETIME2(0)",
+          "NO",
+          "",
+          "更新(既定 SYSDATETIME())"
+         ]
+        ],
+        "widths": [
+         "32mm",
+         "36mm",
+         "12mm",
+         "18mm",
+         "82mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_sense・t_form・t_page・t_frequency",
+     "blocks": [
+      {
+       "h3": "t_sense"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "sense_id",
+          "INT IDENTITY",
+          "NO",
+          "PK",
+          "連番"
+         ],
+         [
+          "lexeme_id",
+          "INT",
+          "NO",
+          "FK/IX",
+          "t_lexeme"
+         ],
+         [
+          "seq",
+          "INT",
+          "NO",
+          "",
+          "順"
+         ],
+         [
+          "pos_ja",
+          "NVARCHAR(30)",
+          "NO",
+          "",
+          "品詞"
+         ],
+         [
+          "gloss_lang",
+          "CHAR(2)",
+          "NO",
+          "",
+          "語義の言語(ja・en)"
+         ],
+         [
+          "gloss",
+          "NVARCHAR(1000)",
+          "NO",
+          "",
+          "語義"
+         ],
+         [
+          "reading",
+          "NVARCHAR(100)",
+          "YES",
+          "",
+          "読み(CC-CEDICT の語義ごとの読み)"
+         ],
+         [
+          "example",
+          "NVARCHAR(1000)",
+          "YES",
+          "",
+          "用例"
+         ],
+         [
+          "example_tr",
+          "NVARCHAR(1000)",
+          "YES",
+          "",
+          "用例の訳"
+         ],
+         [
+          "source_code",
+          "VARCHAR(30)",
+          "NO",
+          "IX",
+          "取得元"
+         ]
+        ],
+        "widths": [
+         "32mm",
+         "36mm",
+         "12mm",
+         "18mm",
+         "82mm"
+        ]
+       }
+      },
+      {
+       "h3": "t_form"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "form_id",
+          "INT IDENTITY",
+          "NO",
+          "PK",
+          "連番"
+         ],
+         [
+          "lang",
+          "CHAR(2)",
+          "NO",
+          "UQ",
+          "言語"
+         ],
+         [
+          "form",
+          "NVARCHAR(200)",
+          "NO",
+          "",
+          "変化形"
+         ],
+         [
+          "form_key",
+          "NVARCHAR(200) BIN2",
+          "NO",
+          "UQ",
+          "キー"
+         ],
+         [
+          "lemma",
+          "NVARCHAR(200)",
+          "NO",
+          "",
+          "見出し語"
+         ],
+         [
+          "lemma_key",
+          "NVARCHAR(200) BIN2",
+          "NO",
+          "UQ",
+          "キー"
+         ],
+         [
+          "pos_ja",
+          "NVARCHAR(30)",
+          "NO",
+          "",
+          "品詞"
+         ],
+         [
+          "tags",
+          "VARCHAR(200)",
+          "NO",
+          "UQ",
+          "文法タグ(past・gen など)"
+         ],
+         [
+          "source_code",
+          "VARCHAR(30)",
+          "NO",
+          "",
+          "取得元"
+         ],
+         [
+          "updated_at",
+          "DATETIME2(0)",
+          "NO",
+          "",
+          "更新"
+         ]
+        ],
+        "widths": [
+         "32mm",
+         "36mm",
+         "12mm",
+         "18mm",
+         "82mm"
+        ]
+       }
+      },
+      {
+       "h3": "t_page"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "site",
+          "VARCHAR(40)",
+          "NO",
+          "PK",
+          "en.wiktionary.org など"
+         ],
+         [
+          "title",
+          "NVARCHAR(255) BIN2",
+          "NO",
+          "PK",
+          "要求したページ名"
+         ],
+         [
+          "final_title",
+          "NVARCHAR(255)",
+          "NO",
+          "",
+          "転送後のページ名"
+         ],
+         [
+          "lang",
+          "CHAR(2)",
+          "NO",
+          "",
+          "言語"
+         ],
+         [
+          "revid",
+          "BIGINT",
+          "NO",
+          "",
+          "版番号(既定 0)"
+         ],
+         [
+          "rev_timestamp",
+          "DATETIME2(0)",
+          "YES",
+          "",
+          "版の日時"
+         ],
+         [
+          "content_hash",
+          "CHAR(64)",
+          "NO",
+          "",
+          "本文の SHA-256"
+         ],
+         [
+          "status",
+          "VARCHAR(10)",
+          "NO",
+          "",
+          "ok・missing"
+         ],
+         [
+          "content",
+          "NVARCHAR(MAX)",
+          "YES",
+          "",
+          "本文(ウィキテキスト)"
+         ],
+         [
+          "fetched_at",
+          "DATETIME2(0)",
+          "NO",
+          "",
+          "取得日時"
+         ]
+        ],
+        "widths": [
+         "32mm",
+         "36mm",
+         "12mm",
+         "18mm",
+         "82mm"
+        ]
+       }
+      },
+      {
+       "h3": "t_frequency"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "lang",
+          "CHAR(2)",
+          "NO",
+          "PK",
+          "言語"
+         ],
+         [
+          "word_key",
+          "NVARCHAR(200) BIN2",
+          "NO",
+          "PK",
+          "キー"
+         ],
+         [
+          "word",
+          "NVARCHAR(200)",
+          "NO",
+          "",
+          "語"
+         ],
+         [
+          "rank_no",
+          "INT",
+          "NO",
+          "",
+          "順位"
+         ],
+         [
+          "occurrences",
+          "BIGINT",
+          "NO",
+          "",
+          "出現回数"
+         ]
+        ],
+        "widths": [
+         "32mm",
+         "36mm",
+         "12mm",
+         "18mm",
+         "82mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_grammar・t_grammar_ref",
+     "blocks": [
+      {
+       "h3": "t_grammar"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "grammar_id",
+          "INT IDENTITY",
+          "NO",
+          "PK",
+          "連番"
+         ],
+         [
+          "code",
+          "VARCHAR(40)",
+          "NO",
+          "UQ",
+          "例 ZH-LE1・EN-GOING-TO・USER-…"
+         ],
+         [
+          "lang",
+          "CHAR(2)",
+          "NO",
+          "",
+          "言語"
+         ],
+         [
+          "name_ja",
+          "NVARCHAR(100)",
+          "NO",
+          "",
+          "名前"
+         ],
+         [
+          "category_ja",
+          "NVARCHAR(50)",
+          "NO",
+          "",
+          "分類"
+         ],
+         [
+          "level_ja",
+          "NVARCHAR(10)",
+          "NO",
+          "",
+          "段階(初級・中級 等)"
+         ],
+         [
+          "pattern",
+          "NVARCHAR(2000)",
+          "NO",
+          "",
+          "検出パターン(1 行 1 パターン)"
+         ],
+         [
+          "ja_markers",
+          "NVARCHAR(400)",
+          "NO",
+          "",
+          "訳文の目印(正規表現)"
+         ],
+         [
+          "summary_ja",
+          "NVARCHAR(400)",
+          "NO",
+          "",
+          "要点"
+         ],
+         [
+          "explanation_ja",
+          "NVARCHAR(MAX)",
+          "NO",
+          "",
+          "説明"
+         ],
+         [
+          "origin_ja",
+          "NVARCHAR(MAX)",
+          "NO",
+          "",
+          "成り立ち"
+         ],
+         [
+          "translation_tip_ja",
+          "NVARCHAR(MAX)",
+          "NO",
+          "",
+          "和訳のコツ"
+         ],
+         [
+          "example",
+          "NVARCHAR(400)",
+          "NO",
+          "",
+          "例文"
+         ],
+         [
+          "example_ja",
+          "NVARCHAR(400)",
+          "NO",
+          "",
+          "例文の和訳"
+         ],
+         [
+          "is_builtin",
+          "BIT",
+          "NO",
+          "",
+          "同梱(既定 1)"
+         ],
+         [
+          "is_user_edited",
+          "BIT",
+          "NO",
+          "",
+          "利用者が編集(既定 0)"
+         ],
+         [
+          "catalog_version",
+          "INT",
+          "NO",
+          "",
+          "同梱カタログの版"
+         ],
+         [
+          "updated_at",
+          "DATETIME2(0)",
+          "NO",
+          "",
+          "更新"
+         ]
+        ],
+        "widths": [
+         "32mm",
+         "36mm",
+         "12mm",
+         "18mm",
+         "82mm"
+        ]
+       }
+      },
+      {
+       "h3": "t_grammar_ref"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "ref_id",
+          "INT IDENTITY",
+          "NO",
+          "PK",
+          "連番"
+         ],
+         [
+          "grammar_code",
+          "VARCHAR(40)",
+          "NO",
+          "UQ",
+          "文法項目"
+         ],
+         [
+          "site",
+          "VARCHAR(40)",
+          "NO",
+          "UQ",
+          "en.wikipedia.org・en.wiktionary.org"
+         ],
+         [
+          "title",
+          "NVARCHAR(255)",
+          "NO",
+          "UQ",
+          "ページ名"
+         ],
+         [
+          "section",
+          "NVARCHAR(200)",
+          "NO",
+          "UQ",
+          "節(空は冒頭)"
+         ],
+         [
+          "url",
+          "NVARCHAR(600)",
+          "NO",
+          "",
+          "URL"
+         ],
+         [
+          "excerpt",
+          "NVARCHAR(MAX)",
+          "YES",
+          "",
+          "原文の抜粋"
+         ],
+         [
+          "revid",
+          "BIGINT",
+          "NO",
+          "",
+          "版番号"
+         ],
+         [
+          "content_hash",
+          "CHAR(64)",
+          "NO",
+          "",
+          "抜粋のハッシュ"
+         ],
+         [
+          "status",
+          "VARCHAR(10)",
+          "NO",
+          "",
+          "pending・ok・missing"
+         ],
+         [
+          "fetched_at",
+          "DATETIME2(0)",
+          "YES",
+          "",
+          "取得日時"
+         ]
+        ],
+        "widths": [
+         "32mm",
+         "36mm",
+         "12mm",
+         "18mm",
+         "82mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_fetch_log・t_change・t_study_file・t_study_pair・t_setting",
+     "blocks": [
+      {
+       "h3": "t_fetch_log"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "log_id",
+          "INT IDENTITY",
+          "NO",
+          "PK",
+          "連番"
+         ],
+         [
+          "started_at",
+          "DATETIME2(0)",
+          "NO",
+          "",
+          "開始"
+         ],
+         [
+          "finished_at",
+          "DATETIME2(0)",
+          "YES",
+          "",
+          "終了"
+         ],
+         [
+          "kind_ja",
+          "NVARCHAR(50)",
+          "NO",
+          "",
+          "語彙の取得・語彙の取り直し・頻度表の取得・CC-CEDICT の取り込み・文法の Web 参照の更新・更新の確認"
+         ],
+         [
+          "target",
+          "NVARCHAR(400)",
+          "NO",
+          "",
+          "対象"
+         ],
+         [
+          "added",
+          "INT",
+          "NO",
+          "",
+          "追加"
+         ],
+         [
+          "updated",
+          "INT",
+          "NO",
+          "",
+          "更新"
+         ],
+         [
+          "unchanged",
+          "INT",
+          "NO",
+          "",
+          "変化なし"
+         ],
+         [
+          "failed",
+          "INT",
+          "NO",
+          "",
+          "失敗"
+         ],
+         [
+          "result_ja",
+          "NVARCHAR(20)",
+          "NO",
+          "",
+          "結果(既定 実行中)"
+         ],
+         [
+          "message",
+          "NVARCHAR(MAX)",
+          "YES",
+          "",
+          "内容"
+         ]
+        ],
+        "widths": [
+         "32mm",
+         "36mm",
+         "12mm",
+         "18mm",
+         "82mm"
+        ]
+       }
+      },
+      {
+       "h3": "t_change"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "change_id",
+          "INT IDENTITY",
+          "NO",
+          "PK",
+          "連番"
+         ],
+         [
+          "changed_at",
+          "DATETIME2(0)",
+          "NO",
+          "",
+          "日時"
+         ],
+         [
+          "entity_ja",
+          "NVARCHAR(30)",
+          "NO",
+          "",
+          "語彙・文法・文法の Web 参照"
+         ],
+         [
+          "entity_key",
+          "NVARCHAR(400)",
+          "NO",
+          "",
+          "対象"
+         ],
+         [
+          "field",
+          "NVARCHAR(60)",
+          "NO",
+          "",
+          "項目"
+         ],
+         [
+          "old_value",
+          "NVARCHAR(MAX)",
+          "YES",
+          "",
+          "前の値"
+         ],
+         [
+          "new_value",
+          "NVARCHAR(MAX)",
+          "YES",
+          "",
+          "新しい値"
+         ],
+         [
+          "reason_ja",
+          "NVARCHAR(30)",
+          "NO",
+          "",
+          "Web 更新・手動編集・同梱カタログの更新"
+         ],
+         [
+          "source_code",
+          "VARCHAR(30)",
+          "NO",
+          "",
+          "取得元"
+         ]
+        ],
+        "widths": [
+         "32mm",
+         "36mm",
+         "12mm",
+         "18mm",
+         "82mm"
+        ]
+       }
+      },
+      {
+       "h3": "t_study_file"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "file_id",
+          "INT IDENTITY",
+          "NO",
+          "PK",
+          "連番"
+         ],
+         [
+          "path",
+          "NVARCHAR(500)",
+          "NO",
+          "",
+          "フルパス"
+         ],
+         [
+          "file_name",
+          "NVARCHAR(260)",
+          "NO",
+          "",
+          "ファイル名"
+         ],
+         [
+          "file_hash",
+          "CHAR(64)",
+          "NO",
+          "",
+          "内容の SHA-256"
+         ],
+         [
+          "format_ja",
+          "NVARCHAR(50)",
+          "NO",
+          "",
+          "形式"
+         ],
+         [
+          "pair_count",
+          "INT",
+          "NO",
+          "",
+          "組数"
+         ],
+         [
+          "imported_at",
+          "DATETIME2(0)",
+          "NO",
+          "",
+          "登録日時"
+         ]
+        ],
+        "widths": [
+         "32mm",
+         "36mm",
+         "12mm",
+         "18mm",
+         "82mm"
+        ]
+       }
+      },
+      {
+       "h3": "t_study_pair"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "pair_id",
+          "INT IDENTITY",
+          "NO",
+          "PK",
+          "連番"
+         ],
+         [
+          "file_id",
+          "INT",
+          "NO",
+          "FK",
+          "t_study_file"
+         ],
+         [
+          "seq",
+          "INT",
+          "NO",
+          "",
+          "組の番号"
+         ],
+         [
+          "line_no",
+          "INT",
+          "NO",
+          "",
+          "行番号"
+         ],
+         [
+          "lang",
+          "CHAR(2)",
+          "NO",
+          "",
+          "言語"
+         ],
+         [
+          "source_text",
+          "NVARCHAR(2000)",
+          "NO",
+          "",
+          "原文"
+         ],
+         [
+          "japanese_text",
+          "NVARCHAR(2000)",
+          "NO",
+          "",
+          "和訳"
+         ],
+         [
+          "explanation",
+          "NVARCHAR(MAX)",
+          "YES",
+          "",
+          "解説(テキスト)"
+         ],
+         [
+          "analyzed_at",
+          "DATETIME2(0)",
+          "YES",
+          "",
+          "解説した日時"
+         ]
+        ],
+        "widths": [
+         "32mm",
+         "36mm",
+         "12mm",
+         "18mm",
+         "82mm"
+        ]
+       }
+      },
+      {
+       "h3": "t_setting"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "rows": [
+         [
+          "setting_key",
+          "VARCHAR(60)",
+          "NO",
+          "PK",
+          "キー(cedict.version)"
+         ],
+         [
+          "setting_value",
+          "NVARCHAR(MAX)",
+          "NO",
+          "",
+          "値"
+         ],
+         [
+          "updated_at",
+          "DATETIME2(0)",
+          "NO",
+          "",
+          "更新"
+         ]
+        ],
+        "widths": [
+         "32mm",
+         "36mm",
+         "12mm",
+         "18mm",
+         "82mm"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "ファイル形式",
+     "blocks": [
+      {
+       "items": [
+        [
+         "対訳ファイル",
+         "UTF-8 / UTF-16 / Shift_JIS を自動判定。形式はタブ区切り・CSV・ラベル付きの行・同じ行(= / ｜ / → 等の区切り)・交互の行。言語は文字種で判定"
+        ],
+        [
+         "解説 HTML",
+         "題名・各組の解説・出典とライセンス(t_source)を含む UTF-8(BOM なし)"
+        ],
+        [
+         "appsettings.json",
+         "ConnectionStrings:LangStudio・Web:UserAgent。コメント・末尾カンマ可"
+        ],
+        [
+         "CC-CEDICT",
+         "zip 内の cedict_ts.u8。1 行 = 繁体 簡体 [pin1 yin1] /語義/…。ヘッダーの版を記録"
+        ],
+        [
+         "FrequencyWords",
+         "1 行 = 「語 出現回数」"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "外部インターフェース",
+   "sections": [
+    {
+     "title": "Web の取得元",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "取得元",
+         "エンドポイント",
+         "用途",
+         "ライセンス"
+        ],
+        "rows": [
+         [
+          "英語版ウィクショナリー",
+          "POST https://en.wiktionary.org/w/api.php (action=query, prop=revisions, rvslots=main, formatversion=2, maxlag=5)",
+          "語義・語源・変化形→見出し語・体・字源",
+          "CC BY-SA 4.0"
+         ],
+         [
+          "日本語版ウィクショナリー",
+          "POST https://ja.wiktionary.org/w/api.php (同上)",
+          "和訳・用例の和訳・日本語の語源",
+          "CC BY-SA 4.0"
+         ],
+         [
+          "英語版ウィキペディア",
+          "POST https://en.wikipedia.org/w/api.php (prop=extracts|revisions, explaintext=1)",
+          "文法項目の根拠の原文",
+          "CC BY-SA 4.0"
+         ],
+         [
+          "版番号の確認",
+          "上記 API の prop=info (lastrevid)",
+          "更新の確認",
+          "－"
+         ],
+         [
+          "CC-CEDICT",
+          "GET https://www.mdbg.net/chinese/export/cedict/cedict_1_0_ts_utf-8_mdbg.zip",
+          "中国語の語彙一式",
+          "CC BY-SA 4.0"
+         ],
+         [
+          "FrequencyWords",
+          "GET https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/{en,ru,zh_cn}/…_50k.txt",
+          "頻度順",
+          "CC BY-SA 4.0(データ)"
+         ]
+        ],
+        "widths": [
+         "30mm",
+         "80mm",
+         "44mm",
+         "26mm"
+        ]
+       }
+      },
+      {
+       "ul": [
+        "User-Agent: LanguageLearningStudio/1.0 (personal study tool; https://github.com/haroharo0812)(appsettings.json で変更可)。",
+        "1 回 50 タイトルまで、前の要求から 1 秒以上あけて 1 本ずつ。API 1 回の上限 90 秒、ファイルは 20 分(要求ごとの CancellationTokenSource)。",
+        "429/503 は Retry-After(無ければ 5 秒×試行回数)待って再試行。maxlag エラーは 4 回まで待って再試行。gzip 等は自動展開。",
+        "パラメーターは form-urlencoded の本文で送る(| を URL に生で入れると 400 になるため)。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "コマンドライン引数",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "引数",
+         "動作",
+         "終了コード"
+        ],
+        "rows": [
+         [
+          "(なし)",
+          "画面を開く",
+          "0 / 接続失敗 1"
+         ],
+         [
+          "--selftest",
+          "接続・件数・解説の試行(be going to の検出)",
+          "検出できれば 0、できなければ 1"
+         ],
+         [
+          "--fetch 言語 語… [--force]",
+          "語を取り込む",
+          "0 / 失敗 1"
+         ],
+         [
+          "--top 言語 語数",
+          "上位の未取得語",
+          "0 / 1"
+         ],
+         [
+          "--cedict",
+          "CC-CEDICT",
+          "0 / 1"
+         ],
+         [
+          "--grammar-refs",
+          "文法の根拠ページ",
+          "0 / 1"
+         ],
+         [
+          "--check 言語|all",
+          "Web の最新版と照合",
+          "0 / 1"
+         ],
+         [
+          "--explain ファイル [--out 出力.html] [--fetch-missing]",
+          "対訳ファイルを解説し、解説を DB に保存",
+          "0 / 1"
+         ],
+         [
+          "--analyze 言語 \"文\" [\"和訳\"]",
+          "語の解釈・文法・対応を表示",
+          "0 / 1"
+         ],
+         [
+          "--shots フォルダー",
+          "13 枚を撮影し report.txt を書く",
+          "0"
+         ],
+         [
+          "(上記以外)",
+          "「引数が正しくありません。」",
+          "2"
+         ]
+        ],
+        "widths": [
+         "62mm",
+         "84mm",
+         "34mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "処理仕様",
+   "sections": [
+    {
+     "title": "中国語の分かち書き",
+     "blocks": [
+      {
+       "ul": [
+        "頻度表があればビタビ法: 語のコスト = -log(出現回数 / 総数)。頻度表に無い辞書の語は 0.5 回として扱い、辞書に無い字は 1 字ずつ高いコスト。複数字の語は辞書にあるものだけ使う。",
+        "去过→去＋过、看看→看＋看 のように分ける(不过・为了 などは例外)。",
+        "頻度表が無ければ前後両方向の最長一致で語数の少ない方(同数なら 1 字語が少ない方)。数字・ラテン文字の並びはまとめる。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "語の解釈",
+     "blocks": [
+      {
+       "ul": [
+        "辞書の変化形(t_form)、同梱の基本語(CoreLexicon)、語尾の規則(Morphology、表示は「形(推定)」)の順に解釈を集める。",
+        "前後の語で絞る: ロシア語は前置詞の直後の名詞句(最大 3 語)をその前置詞が要求する格に絞り、前置格は前(3 語以内)に前置詞が無ければ外す。理由は DisambiguationNote に残す。",
+        "CC-CEDICT の品詞は粗いため、同梱の基本語に同じ見出しがあればそのタグを優先する。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "文法の検出",
+     "blocks": [
+      {
+       "p": "PatternMatcher が文法項目のパターン(1 行 1 パターン、どれかに当たれば検出)を語の並びに当てる。要素: w:(語形) l:(見出し語) t:(タグ。+ で複数、- で否定) b:(採用した解釈のタグ) any same *(0〜3 語)/*{m,n} ?(省略可) !(否定) ^ $ re:(文全体の正規表現)。訳文の目印(ja_markers)で、和訳にその文法がどう表れたかを判定する。"
+      }
+     ]
+    },
+    {
+     "title": "訳文との対応と訳出の過程",
+     "blocks": [
+      {
+       "p": "TranslationAligner が、辞書の日本語の語義(活用しても当たるよう語幹の漢字も)や基本語の意味を和訳の中から探し、中国語は漢字の対応(简体字→日本の字)も使う。見つかった位置から語順の入れ替え(SVO→SOV)、助詞、主語の省略、冠詞・複数を訳さない理由、時制の表れ方を規則で組み立て、［推測］ラベルで示す。対応が取れない語は意訳・省略の可能性として示す。"
+      }
+     ]
+    },
+    {
+     "title": "更新と履歴",
+     "blocks": [
+      {
+       "ul": [
+        "語の取り直しでは、ページごとに変化形の対応を書き直す(古い対応を残さない)。",
+        "辞書の値が変わったら t_change に前後の値を「Web 更新」で記録。手動編集した語(is_user_edited)は Web 更新で和訳等を上書きしない。",
+        "同梱文法カタログは版(BuiltInGrammar.Version=1)が DB より新しく、利用者が編集していない項目だけ更新する。",
+        "en.wiktionary の ed-form は過去形かつ過去分詞とし、方言・古語ラベル付きの変化形は使わない。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "非機能",
+   "sections": [
+    {
+     "title": "性能",
+     "blocks": [
+      {
+       "items": [
+        [
+         "Web 取得",
+         "1 秒以上の間隔で直列(相手のサーバーへの配慮)。CC-CEDICT は配布元が遅く(実測約 18KB/秒)約 4 分"
+        ],
+        [
+         "一括投入",
+         "SqlBulkCopy の BulkCopyTimeout は 300〜600 秒(既定の 30 秒では SQL Server が遅いと切れるため)"
+        ],
+        [
+         "DB コマンド",
+         "スキーマ作成は CommandTimeout 120 秒"
+        ],
+        [
+         "中国語の語一覧",
+         "初回にまとめて読み込みキャッシュ(取り込み後に Reset)"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    },
+    {
+     "title": "セキュリティ",
+     "blocks": [
+      {
+       "items": [
+        [
+         "認証",
+         "SQL Server は Windows 認証(Trusted_Connection)。パスワードは設定に持たない"
+        ],
+        [
+         "SQL",
+         "値は名前付きパラメーター。DB 名は英数字と _ だけを許可(SafeNameRegex)"
+        ],
+        [
+         "外部コンテンツ",
+         "取得したウィキテキストは平文化して表示。URL は https のみ開く"
+        ],
+        [
+         "静的解析",
+         "AnalysisModeSecurity=All、NuGetAudit(all)"
+        ],
+        [
+         "ライセンス",
+         "HTML 出力に出典とライセンスを載せる"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    },
+    {
+     "title": "ログ・エラー処理",
+     "blocks": [
+      {
+       "items": [
+        [
+         "取得の記録",
+         "t_fetch_log に処理ごとの件数・結果・内容"
+        ],
+        [
+         "変更の履歴",
+         "t_change"
+        ],
+        [
+         "画面の例外",
+         "ThreadException をメッセージボックスで表示して続行"
+        ],
+        [
+         "CLI",
+         "通信・DB・入出力・JSON・中止の例外は「失敗: 理由」を出して終了コード 1"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    },
+    {
+     "title": "可用性",
+     "blocks": [
+      {
+       "p": "単一 PC・単一利用者。データは SQL Server に保存し、バックアップは SQL Server の通常の方法による。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "設定",
+   "sections": [
+    {
+     "title": "設定項目",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "設定",
+         "場所",
+         "既定値"
+        ],
+        "rows": [
+         [
+          "接続文字列",
+          "環境変数 LANGSTUDIO_CONNECTION → appsettings.json ConnectionStrings:LangStudio → 既定",
+          "Server=localhost\\SQLEXPRESS;Database=LangStudioDb;Trusted_Connection=True;Encrypt=True;TrustServerCertificate=True;Application Name=LangStudio;"
+         ],
+         [
+          "User-Agent",
+          "appsettings.json Web:UserAgent",
+          "LanguageLearningStudio/1.0 (personal study tool; https://github.com/haroharo0812)"
+         ],
+         [
+          "CC-CEDICT の版",
+          "t_setting cedict.version",
+          "取り込み時に記録"
+         ]
+        ],
+        "widths": [
+         "28mm",
+         "62mm",
+         "90mm"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ビルド・配置・運用",
+   "sections": [
+    {
+     "title": "ビルドと起動",
+     "blocks": [
+      {
+       "code": "dotnet build LangStudio.sln\ndotnet run --project src/LangStudio.App\ndotnet test tests/LangStudio.Tests"
+      }
+     ]
+    },
+    {
+     "title": "配置",
+     "blocks": [
+      {
+       "ul": [
+        "publish-app フォルダーに発行済みの実行ファイル一式があり、デスクトップのショートカット「外国語学習スタジオ」がこれを指す(作業記録による)。改修後は publish-app を作り直す。",
+        "初回起動で DB と表を作る。インストーラーは無い。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "運用",
+     "blocks": [
+      {
+       "ul": [
+        "辞書の更新は手動(②)または CLI(--check all など)。",
+        "バックアップは LangStudioDb を SQL Server でバックアップする。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "テスト",
+   "sections": [
+    {
+     "title": "テストの種類と件数",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "内容",
+         "属性"
+        ],
+        "rows": [
+         [
+          "AnalysisTests.cs",
+          "分かち書き・形態推定・解釈の絞り込み・訳文との対応",
+          "Fact 14・Theory 1"
+         ],
+         [
+          "DatabaseTests.cs",
+          "本物の SQL Server(LangStudioDb_Test)での保存・更新・履歴・手動編集の保護",
+          "Fact 10"
+         ],
+         [
+          "ExplanationTests.cs",
+          "解説の組み立てとラベル",
+          "Fact 7"
+         ],
+         [
+          "FileAndImportTests.cs",
+          "対訳ファイルの形式・文字コード判定、CC-CEDICT・頻度表・ピンイン",
+          "Fact 12・Theory 2"
+         ],
+         [
+          "GrammarTests.cs",
+          "パターンの記法と、同梱カタログの例文が自分のパターンで検出されること",
+          "Fact 8・Theory 5"
+         ],
+         [
+          "ParserTests.cs",
+          "保存した本物の API 応答(Fixtures)の読み取り",
+          "Fact 12"
+         ],
+         [
+          "WikitextTests.cs",
+          "テンプレート・語源の連鎖・form-of・平文化",
+          "Fact 8・Theory 1"
+         ]
+        ],
+        "widths": [
+         "40mm",
+         "106mm",
+         "34mm"
+        ]
+       }
+      },
+      {
+       "p": "dotnet test --list-tests で数えた実行件数は 394 件(2026-10-25 に一覧を取得。README の 398 件は AI 連携削除前の値)。"
+      },
+      {
+       "code": "dotnet test tests/LangStudio.Tests"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "制約事項・既知の課題",
+   "sections": [
+    {
+     "title": "制約事項",
+     "blocks": [
+      {
+       "ul": [
+        "「推測」は手掛かり(訳語の位置・文法の目印・語順)から規則で組み立てたもので、正解を保証しない。",
+        "語尾の規則による推定は辞書に変化形が無いときだけで、「形(推定)」と表示する。辞書を取り込むほど正確になる。",
+        "CC-CEDICT だけにある中国語の語は和訳・語源が無いため「未取得」扱いとし、ウィクショナリーから取り込む必要がある。",
+        "日本語版ウィキペディアには中国語・ロシア語の文法記事が無く、文法の根拠は英語版ウィキペディアと英語版ウィクショナリーを使う。",
+        "README の「テスト 398 件」は AI 連携削除前の記述で、現行は 394 件。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ソースファイル一覧",
+   "sections": [
+    {
+     "title": "ファイルと役割",
+     "blocks": [
+      {
+       "items": [
+        [
+         "LangStudio.sln",
+         "ソリューション (App・Core・Tests)"
+        ],
+        [
+         "src/LangStudio.App/Program.cs",
+         "入口。CLI の解釈と画面の起動"
+        ],
+        [
+         "src/LangStudio.App/MainForm.cs",
+         "メイン画面 (帯・6 タブ)"
+        ],
+        [
+         "src/LangStudio.App/ScreenTour.cs",
+         "--shots の自動撮影"
+        ],
+        [
+         "src/LangStudio.App/Ui.cs",
+         "フォント・色・ボタン・グリッド・処理中の制御などの共通部品"
+        ],
+        [
+         "src/LangStudio.App/Views/StudyView.cs",
+         "① 対訳ファイルの解説"
+        ],
+        [
+         "src/LangStudio.App/Views/FetchView.cs",
+         "② 辞書の取得・更新"
+        ],
+        [
+         "src/LangStudio.App/Views/VocabularyView.cs",
+         "③ 語彙辞書"
+        ],
+        [
+         "src/LangStudio.App/Views/GrammarView.cs",
+         "④ 文法辞書"
+        ],
+        [
+         "src/LangStudio.App/Views/HistoryView.cs",
+         "⑤ 履歴"
+        ],
+        [
+         "src/LangStudio.App/Views/SettingsView.cs",
+         "⑥ 設定・出典"
+        ],
+        [
+         "src/LangStudio.App/Views/ExplanationViewer.cs",
+         "解説の色分け表示 (RichTextBox)"
+        ],
+        [
+         "src/LangStudio.Core/Analysis/*.cs (7)",
+         "CoreLexicon (同梱の基本語)・KanjiMap (简体字→日本の字)・Morphology (語尾規則)・SentenceAnalyzer・Token・Tokenizer (分かち書き)・TranslationAligner (訳文との対応)"
+        ],
+        [
+         "src/LangStudio.Core/Data/*",
+         "AppConfig・SqlDatabase・Schema.sql"
+        ],
+        [
+         "src/LangStudio.Core/Explanation/*.cs (3)",
+         "解説のモデル・組み立て (ExplanationBuilder)・テキスト/HTML 出力 (ExplanationRenderer)"
+        ],
+        [
+         "src/LangStudio.Core/Grammar/*.cs (6)",
+         "同梱の文法辞書 (英・中・露)・GrammarDetector・PatternMatcher"
+        ],
+        [
+         "src/LangStudio.Core/Import/*.cs (3)",
+         "CedictParser・FrequencyList・Pinyin"
+        ],
+        [
+         "src/LangStudio.Core/Models/*.cs (2)",
+         "辞書のモデル・言語とラベル"
+        ],
+        [
+         "src/LangStudio.Core/Repositories/*.cs (4)",
+         "Dictionary・Grammar・Log・Study の各リポジトリ"
+        ],
+        [
+         "src/LangStudio.Core/Services/*.cs (2)",
+         "AppServices (部品の束ね)・DictionaryUpdater (取得と更新)"
+        ],
+        [
+         "src/LangStudio.Core/Text/*.cs (2)",
+         "PairFileReader (対訳ファイル)・TextKeys (キー正規化・ハッシュ)"
+        ],
+        [
+         "src/LangStudio.Core/Web/WikiClient.cs",
+         "MediaWiki API とファイル取得"
+        ],
+        [
+         "src/LangStudio.Core/Wikitext/*.cs (9)",
+         "英語版・日本語版ウィクショナリーの読み取り、語源の連鎖、変化形 (form-of)、文法タグ、言語名、節分割、テンプレート、平文化"
+        ],
+        [
+         "tests/LangStudio.Tests/*.cs (8)",
+         "xUnit。保存した本物の API 応答 (Fixtures) と本物の SQL Server (LangStudioDb_Test)"
+        ],
+        [
+         "samples/*",
+         "対訳サンプル 4 ファイル"
+        ],
+        [
+         "publish-app/",
+         "発行済みの実行ファイル一式 (デスクトップのショートカットの参照先)"
+        ]
+       ],
+       "head": "ファイル"
+      }
+     ]
+    }
+   ],
+   "appendix": true
+  }
+ ]
+}
